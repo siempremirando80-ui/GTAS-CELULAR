@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Plataformas Retro HTML5</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #1e293b 0%, #05070a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: monospace;
+            color: white;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            perspective: 1200px;
+            overflow: hidden;
+        }
+        #gabinete {
+            display: inline-block;
+            padding: 16px;
+            background: #18181b;
+            border: 4px solid #3f3f46;
+            border-radius: 14px;
+            transform: rotateX(10deg);
+            box-shadow:
+                0 35px 60px rgba(0, 0, 0, 0.95),
+                0 12px 0 #27272a,
+                0 0 40px rgba(56, 189, 248, 0.25);
+        }
+        canvas {
+            display: block;
+            border: 3px solid #09090b;
+            border-radius: 6px;
+            image-rendering: auto;
+            filter: contrast(1.05) saturate(1.1);
+            background-color: #5c94fc;
+            width: 85vw;
+            max-width: 1100px;
+            height: auto;
+            aspect-ratio: 800 / 480;
+        }
+
+        /* --- ESTILOS PARA CELULARES Y TABLETS --- */
+        #aviso-girar {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #05070a;
+            z-index: 10000;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            font-size: 18px;
+        }
+        #aviso-girar span {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        #controles-tactiles {
+            display: none;
+            position: fixed;
+            bottom: 15px;
+            left: 0;
+            width: 100%;
+            padding: 0 25px;
+            box-sizing: border-box;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 9999;
+            pointer-events: none;
+        }
+
+        .grupo-direccion {
+            display: flex;
+            gap: 18px;
+        }
+
+        .btn-arcade {
+            pointer-events: auto;
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.6);
+            background: rgba(24, 24, 27, 0.55);
+            color: white;
+            font-family: monospace;
+            font-size: 26px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-arcade:active, .btn-arcade.activo {
+            background: rgba(56, 189, 248, 0.55);
+            border-color: #fff;
+            transform: scale(0.95);
+        }
+
+        .btn-salto {
+            width: 82px;
+            height: 82px;
+            font-size: 15px;
+            background: rgba(220, 38, 38, 0.55);
+        }
+
+        .btn-salto:active, .btn-salto.activo {
+            background: rgba(248, 113, 113, 0.75);
+        }
+
+        /* Activa controles y pantalla completa solo en dispositivos táctiles */
+        @media (pointer: coarse) {
+            #controles-tactiles {
+                display: flex;
+            }
+            #gabinete {
+                padding: 4px;
+                border-width: 2px;
+                transform: none; /* Quita el 3D para aprovechar toda la pantalla */
+                box-shadow: none;
+            }
+            canvas {
+                width: auto;
+                height: 94vh;
+                max-width: 98vw;
+            }
+        }
+
+        /* Muestra aviso si el celular está en vertical */
+        @media (pointer: coarse) and (orientation: portrait) {
+            #aviso-girar {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="aviso-girar">
+    <span>📱🔄</span>
+    <p>Gira tu celular en horizontal para jugar</p>
+</div>
+
+<div id="gabinete">
+    <canvas id="juego" width="800" height="480"></canvas>
+</div>
+
+<div id="controles-tactiles">
+    <div class="grupo-direccion">
+        <button id="btn-izq" class="btn-arcade" aria-label="Izquierda">◀</button>
+        <button id="btn-der" class="btn-arcade" aria-label="Derecha">▶</button>
+    </div>
+    <button id="btn-saltar" class="btn-arcade btn-salto" aria-label="Saltar">SALTAR</button>
+</div>
+
+<script src="sonidos.js"></script>
+<script src="combos.js"></script>
+<script src="nivel.js"></script>
+<script src="jefe.js"></script>
+<script src="motor.js"></script>
+
+<script>
+    function conectarBotonTactil(idBoton, key, code, keyCode) {
+        const boton = document.getElementById(idBoton);
+
+        const dispararTecla = (tipo) => {
+            const evento = new KeyboardEvent(tipo, {
+                key: key,
+                code: code,
+                keyCode: keyCode,
+                which: keyCode,
+                bubbles: true,
+                cancelable: true
+            });
+            window.dispatchEvent(evento);
+            document.dispatchEvent(evento);
+        };
+
+        const presionar = (e) => {
+            e.preventDefault();
+            boton.classList.add('activo');
+            dispararTecla('keydown');
+        };
+
+        const soltar = (e) => {
+            e.preventDefault();
+            boton.classList.remove('activo');
+            dispararTecla('keyup');
+        };
+
+        boton.addEventListener('touchstart', presionar, { passive: false });
+        boton.addEventListener('touchend', soltar, { passive: false });
+        boton.addEventListener('touchcancel', soltar, { passive: false });
+    }
+
+    conectarBotonTactil('btn-izq', 'ArrowLeft', 'ArrowLeft', 37);
+    conectarBotonTactil('btn-der', 'ArrowRight', 'ArrowRight', 39);
+    conectarBotonTactil('btn-saltar', ' ', 'Space', 32);
+</script>
+</body>
+</html>
